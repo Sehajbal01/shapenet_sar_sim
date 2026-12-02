@@ -1630,7 +1630,7 @@ This appendix shows spotlight-mode SAR images of the car of Figure
 \ref{fig:main-fig}a as single parameters
 are varied from the defaults of Table \ref{tab:params}: the aperture, the noise,
 and the sensor
-trajectory.
+trajectory. It also shows two CVDomes cars at three ground range resolutions.
 
 \subsection{Aperture and Noise}
 
@@ -1720,6 +1720,23 @@ blurred because the pulses no longer coherently integrate at the correct locatio
   \caption{Effect of trajectory position noise variance on the reconstructed SAR
   image.}
   \label{fig:trajectory-noise}
+\end{figure}
+
+\subsection{Ground Range Resolution}
+
+Figure \ref{fig:ground-res} images the CVDomes Camry and Tacoma with their
+ground at ground range resolutions $\delta_g$ of 10~cm, 1~ft, and 2~ft, with one
+pixel per resolution cell. The cars are scaled to $1\ell \approx 5$~m
+(Table \ref{tab:units}) and viewed at $45^\circ$ elevation with three bounces,
+so $B_s = 1/(\delta_g\cos 45^\circ)$.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figs/sar_stitched_cvdomes_ground_res_native_camry.png}\\
+  \includegraphics[width=\textwidth]{figs/sar_stitched_cvdomes_ground_res_native_tacoma.png}
+  \caption{SAR images of the CVDomes Camry (top) and Tacoma (bottom) at three
+  ground range resolutions, one pixel per resolution cell.}
+  \label{fig:ground-res}
 \end{figure}
 
 \section{Sonar Beam Width}
