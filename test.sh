@@ -19,9 +19,13 @@ rm -f figures/*
 # CUDA_VISIBLE_DEVICES=$GPU_NUM /workspace/berian/miniconda3/envs/sarrender/bin/python3.8 \
 #     generate_dataset.py -num_chunks $NUM_CHUNKS -chunk_id 5 -test_run -gif #-modalities forward_looking_sonar side_scan_sonar
 
-# SAR paper figures
+# utils
 CUDA_VISIBLE_DEVICES=$GPU_NUM /workspace/berian/miniconda3/envs/sarrender/bin/python3.8 \
-    sar_paper_figures.py
+    utils.py
+
+# # SAR paper figures
+# CUDA_VISIBLE_DEVICES=$GPU_NUM /workspace/berian/miniconda3/envs/sarrender/bin/python3.8 \
+#     sar_paper_figures.py
 
 # # SSS paper figures
 # CUDA_VISIBLE_DEVICES=$GPU_NUM /workspace/berian/miniconda3/envs/sarrender/bin/python3.8 \

@@ -474,6 +474,37 @@ The energy reflected into the next path of the ray after bouncing is given by
 \end{equation}
 where $E_{out}$ is the energy carried into the next path of the ray after the bounce, and $R$ is the reflectivity of the triangle in the object mesh that has been hit.
 
+\subsection{Directional Lobe Width}
+\label{sec:lobe-width}
+
+The exponent $\alpha$ in (\ref{eq:returned-energy}) sets how tightly the directional scattering $I$ is concentrated around the reflected direction $\vec{u}_r$. Figure \ref{fig:angular-response}a shows the lobe $\cos(\theta/2)^\alpha$ for several values of $\alpha$, before $m_I$ rescales it to conserve energy. At $\theta = 0$ the reflected ray points straight back at the sensor, which produces a specular glint. As $\alpha$ grows, the lobe narrows toward a mirror reflection. At $\alpha = 100$ it falls to half its peak by $\theta = 13.5^\circ$, so a surface returns directional energy only when its reflected ray points almost exactly at the sensor. As $\alpha$ shrinks, the lobe widens until it is nearly indistinguishable from diffuse scattering, and the glints are lost.
+
+We use $\alpha = 5$ for all materials (Appendix table \ref{tab:materials}). It keeps a distinct glint at $\theta = 0$ without concentrating the directional energy too narrowly. The lobe falls to half its peak at $\theta = 59^\circ$, so surfaces whose reflected rays point near the sensor, but not exactly at it, still return part of the directional energy around the glint.
+
+Figure \ref{fig:angular-response}b shows the integral in (\ref{eq:big-int}), computed numerically for $\alpha = 5$, from grazing reflected rays ($e_r = 0$) to rays along the surface normal ($e_r = \pi/2$). Figure \ref{fig:angular-response}c shows the same integral against $\vec{u}_r \cdot \vec{n}$, which is easier to compute than the angle $e_r$. Against the dot product the integral is nearly linear, so a first-order polynomial is a sufficient approximation,
+\begin{equation}
+    f_{5,poly}(\vec{u}_{r} \cdot \vec{n}) = 1.468\,(\vec{u}_{r} \cdot \vec{n}) + 1.812
+    ,
+\end{equation}
+which matches the numerical integral to within 0.8\%.
+
+\begin{figure}[H]
+  \centering
+    \subfloat[\centering]{\includegraphics[width=0.358\textwidth]{figs/angular_response.png}}
+    \hfill
+    \subfloat[\centering]{\includegraphics[width=0.305\textwidth]{figs/total_returned_energy_el.png}}
+    \hfill
+    \subfloat[\centering]{\includegraphics[width=0.305\textwidth]{figs/total_returned_energy_dot.png}}
+  \caption{(\textbf{a}) Directional scattering lobe $\cos(\theta/2)^\alpha$
+  versus the angle $\theta$ between the reflected ray $\vec{u}_r$ and the line
+  of sight $\vec{u}_l$, for several values of $\alpha$, before normalization by
+  $m_I$. The default $\alpha = 5$ is in orange. (\textbf{b}) The lobe integral
+  of (\ref{eq:big-int}) for $\alpha = 5$ versus the elevation $e_r$ of the
+  reflected ray. (\textbf{c}) The same integral versus $\vec{u}_r \cdot
+  \vec{n}$, which is nearly linear.}
+  \label{fig:angular-response}
+\end{figure}
+
 
 \subsection{Arbitrary Transmit Waveforms}
 \label{sec:waveforms}

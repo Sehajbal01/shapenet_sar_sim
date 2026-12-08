@@ -371,32 +371,119 @@ def generate_pose_mat(azimuth,elevation,distance,device='cpu',format='srn_cars')
         raise NotImplementedError("Unknown format for generate_pose_mat(): %s" % format)
 
 
-def plot_angular_response():
+# paper fig:angular-response panels: same height and margins so they line up as (a) (b) (c) in one row
+PAPER_PANEL_RC = {'font.size': 8, 'axes.labelsize': 8.5, 'xtick.labelsize': 7.5, 'ytick.labelsize': 7.5}
+PAPER_PANEL_HEIGHT_IN = 2.0
+LOBE_INTEGRAL_YLABEL = '$\\oiint_H \\cos(\\theta/2)^\\alpha \\, d\\Omega$'
+
+
+def _paper_panel(width_in, left_in, right_in, bottom_in=0.4, top_in=0.08):
+    '''figure with one axes placed in inches, so panels of different width keep the same axes height'''
+    fig = plt.figure(figsize=(width_in, PAPER_PANEL_HEIGHT_IN))
+    ax = fig.add_axes([left_in / width_in, bottom_in / PAPER_PANEL_HEIGHT_IN,
+                       (width_in - left_in - right_in) / width_in,
+                       (PAPER_PANEL_HEIGHT_IN - bottom_in - top_in) / PAPER_PANEL_HEIGHT_IN])
+    return fig, ax
+
+
+def plot_angular_response(path='figures/angular_response.png', alphas=(.2, .5, 1, 2, 5, 10, 20, 50, 100), chosen_alpha=5):
     '''
-    plotting models for returned energy
+    directional lobe cos(theta/2)^alpha vs the angle theta between the reflected ray and the line of sight (paper fig:angular-response a)
     '''
+    from matplotlib.cm import ScalarMappable
+    from matplotlib.colors import BoundaryNorm, ListedColormap
 
-    r = 1 # reflectivity
-    s = 1 # directional dependent scattering
-    a = 1 # absorbtion
-    d = 0 # diffusion scattering
-    i = 1 # directional scattering intensity
-    energy_in = 1
+    theta_deg = np.linspace(0, 180, 1000)
+    theta = theta_deg * np.pi / 180
+    colors = list(plt.cm.Blues(np.linspace(0.35, 1.0, len(alphas))))  # light = wide lobe, dark = narrow
+    colors[list(alphas).index(chosen_alpha)] = plt.matplotlib.colors.to_rgba('tab:orange')
 
-    theta_deg = np.linspace(0,180,1000)
-    theta = theta_deg*np.pi/180
+    with plt.rc_context(PAPER_PANEL_RC):
+        fig, ax = _paper_panel(2.35, left_in=0.52, right_in=0.5)
+        for alpha, color in zip(alphas, colors):
+            chosen = alpha == chosen_alpha
+            ax.plot(theta_deg, np.cos(theta / 2) ** alpha, color=color, lw=1.8 if chosen else 1.1, zorder=3 if chosen else 2)
+        ax.set_xlabel('$\\theta$ (degrees)')
+        ax.set_ylabel('$\\cos(\\theta/2)^\\alpha$')
+        ax.set_xlim(0, 180)
+        ax.set_ylim(0, 1.02)
+        ax.set_xticks(np.arange(0, 181, 45))
+        ax.grid(alpha=0.3)
 
-    for i in [.2,.5,1,2,5,10,20,50,100]:
-        # energy_returned = energy_in * (s*(np.cos(theta)**i) + d)
-        # energy_returned = energy_in * (s*(np.cos(theta)+1)**i + d)
-        energy_returned = energy_in * (s*(np.cos(theta/2))**i + d)
-        plt.plot(theta_deg, energy_returned, label='$\\alpha$=%.1f'%i)
-    plt.xlabel('Reflected angular difference (degrees)')
-    plt.ylabel('Energy returned')
-    plt.legend()
-    plt.grid()
-    plt.title('Angular response of returned energy for different scattering intensities\n(s=%d, d=%d, r=%d, a=%d)'%(s,d,r,a))
-    savefig(get_next_path('figures/angular_response.png'))
+        # discrete colorbar as the alpha legend, one cell per curve
+        pos = ax.get_position()
+        cax = fig.add_axes([pos.x1 + 0.06 / 2.35, pos.y0, 0.07 / 2.35, pos.height])
+        sm = ScalarMappable(norm=BoundaryNorm(np.arange(len(alphas) + 1), len(alphas)), cmap=ListedColormap(colors))
+        cb = fig.colorbar(sm, cax=cax, ticks=np.arange(len(alphas)) + 0.5)
+        cb.set_ticklabels(['%g' % a for a in alphas])
+        cb.ax.tick_params(which='both', length=0, labelsize=6.5)
+        cb.ax.minorticks_off()
+        cb.set_label('$\\alpha$', labelpad=1)
+        fig.savefig(path, dpi=300)
+    plt.close(fig)
+    print('saved %s' % path)
+
+
+def directional_lobe_integral(alpha, n_numer=1000, n_r=100):
+    '''
+    numerical hemisphere integral of cos(theta/2)^alpha d Omega (paper eq:big-int) for n_r reflected-ray elevations e_r
+    Output:
+        el_r (n_r,): e_r in radians, measured up from the surface
+        total_energy (n_r,): the integral at each e_r
+    '''
+    # integrate over many small rays in the hemisphere
+    az = np.linspace(0,2*np.pi,n_numer).reshape(-1, 1, 1) # (n_numer, 1, 1)
+    el = np.linspace(0,np.pi/2,n_numer).reshape( 1,-1, 1) # (1, n_numer, 1)
+
+    # the azimuth of the reflected ray doesn't matter, so fix it and sweep its elevation
+    az_r = 0
+    el_r = np.linspace(0,np.pi/2,n_r).reshape( 1, 1,-1) # (1, 1, n_r)
+
+    # useful intermediate function to convert azimuth and elevation to a unit vector
+    def vec(azimuth, elevation):
+        x = np.cos(elevation) * np.cos(azimuth)
+        y = np.cos(elevation) * np.sin(azimuth)
+        z = np.sin(elevation) + np.zeros_like(azimuth)  # add zeros to ensure the shape is correct for broadcasting
+        return np.stack((x, y, z), axis=-1)
+
+    # (n_r,)
+    total_energy =  np.sum(
+                        np.sum(
+                            np.sqrt((1+
+                                np.sum( vec(az,el) * vec(az_r,el_r),axis=-1) # (n_numer, n_numer, n_r)
+                            )/2)**alpha * np.cos(el)
+                            , axis= 0
+                        )
+                        ,axis=0
+                    ) * (2*np.pi/n_numer) * (np.pi/2/n_numer) # need to multiply by the width of each tiny rectangle of integration
+    return el_r[0, 0, :], total_energy
+
+
+def directional_scattering_paper_figure(alpha=5, dir='figures'):
+    '''
+    paper fig:angular-response: (a) the lobe for several alpha, (b) the lobe integral vs e_r, (c) the same vs u_r . n
+    '''
+    plot_angular_response(os.path.join(dir, 'angular_response.png'), chosen_alpha=alpha)
+    el_r, total_energy = directional_lobe_integral(alpha)
+    for name, x, xlabel, xticks in [('total_returned_energy_el', np.degrees(el_r), '$e_r$ (degrees)', np.arange(0, 91, 30)),
+                                    ('total_returned_energy_dot', np.sin(el_r), '$\\vec{u}_r \\cdot \\vec{n}$', np.arange(0, 1.01, 0.5))]:
+        with plt.rc_context(PAPER_PANEL_RC):
+            fig, ax = _paper_panel(2.0, left_in=0.55, right_in=0.15)
+            ax.plot(x, total_energy, color='tab:orange', lw=1.8)
+            ax.set_xlabel(xlabel)
+            ax.set_ylabel(LOBE_INTEGRAL_YLABEL)
+            ax.set_xlim(x[0], x[-1])
+            ax.set_xticks(xticks)
+            ax.grid(alpha=0.3)
+            path = os.path.join(dir, name + '.png')
+            fig.savefig(path, dpi=300)
+        plt.close(fig)
+        print('saved %s' % path)
+
+    # linear fit quality, quoted in the paper text
+    coeffs = np.polyfit(np.sin(el_r), total_energy, 1)
+    rel_err = np.abs(np.polyval(coeffs, np.sin(el_r)) / total_energy - 1)
+    print('alpha %g: integral %.3f..%.3f, linear fit %s, max rel err %.2f%%' % (alpha, total_energy.min(), total_energy.max(), coeffs, 100 * rel_err.max()))
 
 
 def numerically_analyze_directional_scattering(alpha=100):
@@ -409,49 +496,21 @@ def numerically_analyze_directional_scattering(alpha=100):
     Then we are going to find a good approximation for the multiplier using dot product and some kind of nonlinear function, like an SVM
     '''
 
-    # integrate over many small rays in the hemisphere
-    n_numer = 1000
-    az = np.linspace(0,2*np.pi,n_numer).reshape(-1, 1, 1) # (n_numer, 1, 1)
-    el = np.linspace(0,np.pi/2,n_numer).reshape( 1,-1, 1) # (1, n_numer, 1)
+    el_r, total_energy = directional_lobe_integral(alpha)
+    el_r = el_r.reshape(1, 1, -1) # (1, 1, n_r)
 
-    # select the values of outgoing ray direction, and alpha
-    # actually, lets fix alpha
-    n_r = 100
-    az_r = 0
-    el_r = np.linspace(0,np.pi/2,n_r).reshape( 1, 1,-1) # (1, 1, n_r)
-
-    # compute the integral for each az_r, el_r combination, without a for loop...
-
-    # useful intermediate function to convert azimuth and elevation to a unit vector
-    def vec(azimuth, elevation):
-        x = np.cos(elevation) * np.cos(azimuth)
-        y = np.cos(elevation) * np.sin(azimuth)
-        z = np.sin(elevation) + np.zeros_like(azimuth)  # add zeros to ensure the shape is correct for broadcasting
-        return np.stack((x, y, z), axis=-1)
-
-    # (n_r, n_r)
-    total_energy =  np.sum(
-                        np.sum(
-                            np.sqrt((1+
-                                np.sum( vec(az,el) * vec(az_r,el_r),axis=-1) # (n_numer, n_numer, n_r)
-                            )/2)**alpha * np.cos(el)
-                            , axis= 0
-                        )
-                        ,axis=0
-                    ) * (2*np.pi/n_numer) * (np.pi/2/n_numer) # need to multiply by the width of each tiny rectangle of integration
-    
     # plot the total_energy as a heat map like confusion matricies are plotted
     plt.figure(figsize=(12,6))
     plt.subplot(1,2,1)
     plt.plot(el_r[0,0,:]*180/np.pi, total_energy)
-    plt.xlabel('$\\vec{e}_r$', fontsize=18)
-    plt.ylabel('$\\oiint \\cos({\\theta/2})^\\alpha d \\Omega$', fontsize=18)
+    plt.xlabel('$e_r$ (degrees)', fontsize=18)
+    plt.ylabel(LOBE_INTEGRAL_YLABEL, fontsize=18)
     plt.title('$\\alpha$=%d'%alpha, fontsize=18)
     plt.grid()
     plt.subplot(1,2,2)
     plt.plot(np.cos(np.pi/2 - el_r[0,0,:]), total_energy)
-    plt.xlabel('$\\cos(90\\degree - \\vec{e}_r) = -\\vec{u}_{in} \\cdot \\vec{n}$', fontsize=18)
-    plt.ylabel('$\\oiint \\cos({\\theta/2})^\\alpha d \\Omega$', fontsize=18)
+    plt.xlabel('$\\cos(\\pi/2 - e_r) = \\vec{u}_r \\cdot \\vec{n}$', fontsize=18)
+    plt.ylabel(LOBE_INTEGRAL_YLABEL, fontsize=18)
     plt.title('$\\alpha$=%d'%alpha, fontsize=18)
     plt.grid()
     savefig('figures/total_returned_energy.png')
@@ -470,8 +529,8 @@ def numerically_analyze_directional_scattering(alpha=100):
         poly = np.poly1d(coeffs)
         plt.plot(x, poly(x), label='order %d'%order)
     plt.plot(x, y, label='numerical integral', color='black', linewidth=2)
-    plt.xlabel('$\\cos(90\\degree - \\vec{e}_r) = -\\vec{u}_{in} \\cdot \\vec{n}$', fontsize=18)
-    plt.ylabel('$\\oiint \\cos({\\theta/2})^\\alpha d \\Omega$', fontsize=18)
+    plt.xlabel('$\\cos(\\pi/2 - e_r) = \\vec{u}_r \\cdot \\vec{n}$', fontsize=18)
+    plt.ylabel(LOBE_INTEGRAL_YLABEL, fontsize=18)
     plt.title('$\\alpha$=%d'%alpha, fontsize=18)
     plt.legend()
     plt.grid()
@@ -544,6 +603,8 @@ def rotation_matrix_xyz(rx_deg, ry_deg, rz_deg, device='cpu'):
 
 
 if __name__ == '__main__':
-    numerically_analyze_directional_scattering(alpha=1)
+    plot_angular_response()
+    numerically_analyze_directional_scattering(alpha=5)
+    directional_scattering_paper_figure(alpha=5)
 
   
