@@ -1,0 +1,84 @@
+\documentclass[11pt]{article}
+\usepackage[margin=0.8in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5em}
+\pagestyle{empty}
+
+\begin{document}
+
+\begin{flushright}
+December 18, 2026
+\end{flushright}
+
+Editorial Office, \emph{Sensors}, Section ``Sensing and Imaging''\\
+Special Issue ``Radar Image Understanding Using Vision-Inspired Deep Learning
+with Sensor Integration''
+
+Dear Editors,
+
+On behalf of all authors, I submit our manuscript, ``Open-Source SAR and Sonar
+Simulator in PyTorch via Accumulation and Interpolation of Ray Returns,'' for
+consideration as an article in the above Special Issue of \emph{Sensors}.
+
+Learning-based SAR and sonar image understanding needs large, labeled, and
+controllable data, but measured data are expensive to collect, hard to control,
+and often restricted. Existing open tools each cover only part of this need:
+CVDomes is a fixed dataset of ten vehicles at fixed views, RaySAR models no
+transmit waveform and depends on outdated POV-Ray software, HoloOcean and
+Stonefish simulate sonar but not SAR, and XPatch is not openly available. No open-source
+simulator lets a researcher take any target, choose the sensor, and obtain the
+complex signals that sensor would record, in both radar and sonar.
+
+Our manuscript presents such a simulator. It is open source, GPU-accelerated,
+written in PyTorch, and renders spotlight-mode SAR, side-scan sonar, and
+forward-looking sonar from any \texttt{.obj} mesh with one ray tracer and
+signal model. Its main contributions are:
+\begin{itemize}
+  \setlength{\itemsep}{0pt}
+  \item a band-limited \emph{accumulation and interpolation} of multi-bounce
+  ray returns that forms a complex-valued signal at the sensor's bandwidth and
+  sample rate in a single step, keeping each path's phase for coherent imaging;
+  \item \emph{arbitrary transmit waveforms} (sinc, Gaussian, LFM chirp,
+  Barker-13, or any sampled waveform), simulated through the effective window
+  of their matched filter, which to our knowledge no other public SAR or sonar
+  simulator supports;
+  \item validation against ideal point scatterers and the radar cross section
+  of a flat plate, a comparison with CVDomes and RaySAR, and experiments
+  showing that images break into artifacts once the pulse is narrower than the
+  range spacing of the ray returns, avoided by a lower bandwidth or denser rays.
+\end{itemize}
+
+The work fits the scope of the Special Issue in three ways. First, it supplies
+the data that \emph{deep learning} for radar image understanding depends on:
+because it runs on the GPU in PyTorch, it renders large, labeled datasets from
+libraries of thousands of models, such as ShapeNet, directly into learning
+pipelines. Second, it is \emph{vision-inspired}: it renders the same ShapeNet
+models, at the same poses, used by optical computer-vision benchmarks such as
+SRN Cars, so SAR and sonar images come paired with optical images of identical
+targets. Third, it supports \emph{sensor integration}: one scene renders
+consistently in SAR, side-scan sonar, and forward-looking sonar, so
+recognition and fusion methods can be compared across sensors on identical
+targets, and each sensor parameter can be changed to isolate its effect on an
+algorithm. Its focus on sensor signal models and image formation also places
+it within the section ``Sensing and Imaging.'' The simulator source code is
+publicly available at
+\url{https://github.com/alexberian/PyTorch-SAR-SONAR/}.
+
+We confirm that neither the manuscript nor any parts of its content are
+currently under consideration for publication with or published in another
+journal. All authors have approved the manuscript and agree with its submission
+to \emph{Sensors}.
+
+Thank you for considering our manuscript.
+
+Sincerely,\\[0.3em]
+Alex Berian (\href{mailto:berian@arizona.edu}{berian@arizona.edu}), on behalf
+of all authors\\
+Department of Electrical and Computer Engineering, The University of Arizona,
+Tucson, AZ, USA
+
+\end{document}
