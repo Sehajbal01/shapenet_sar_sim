@@ -13,7 +13,7 @@ import torch
 from matplotlib import pyplot as plt
 
 from config import CONFIG, SHAPENET_CARS_DIR, srn_split_dir
-from convert_cvdomes import MODELS_DIR as CVDOMES_MODELS_DIR, cvdomes_ground_raids
+from convert_cvdomes import MODELS_DIR as CVDOMES_MODELS_DIR, cvdomes_ground_raidsa
 from render_images import multi_param_sar_experiment, pose_az_el, sar_render_image
 from utils import extract_pose_info, generate_pose_mat
 
@@ -204,7 +204,7 @@ def _sar_experiments():
         overrides = {'override_obj_path': os.path.join(CVDOMES_MODELS_DIR, car + '.obj'),
                      'mesh_scale': cvdomes_unit_m / meters_per_l,
                      'object_rotate_xyz': (90.0, 0.0, 90.0),  # as render_cvdomes.py
-                     'ground_raids': cvdomes_ground_raids(),  # the car's own .mp loads with the .obj
+                     'ground_raidsa': cvdomes_ground_raidsa(),  # the car's own .mp loads with the .obj
                      'pose_num': None,
                      'azimuth_deg': base_az,
                      'elevation_deg': cvdomes_el,
@@ -228,6 +228,16 @@ def _sar_experiments():
                                   for label, n in zip(ground_res_labels, native_px)],
         ))
 
+    # Directional lobe exponent sweep, 1 to 100 logarithmically, the same alpha on every triangle
+    # of the car and the ground (paper sec:lobe-width)
+    alpha_vals = np.logspace(0, 2, 6).tolist()
+    lobe_alpha = dict(
+        name='lobe_alpha',
+        vary={'obj_raidsa': [(*SAR_PAPER_BASELINE['obj_raidsa'][:5], a) for a in alpha_vals],
+              'ground_raidsa': [(*SAR_PAPER_BASELINE['ground_raidsa'][:5], a) for a in alpha_vals]},
+        custom_title_strings=[r'$\alpha$: %.3g' % a for a in alpha_vals],
+    )
+
     return [
         # az_spread,
         # num_pulse,
@@ -242,7 +252,8 @@ def _sar_experiments():
         # trajectory_noise_var,
         # waveform,
         # sphere,
-        *cvdomes_ground_res,
+        # *cvdomes_ground_res,
+        lobe_alpha,
     ]
 
 
@@ -345,8 +356,8 @@ def generate_linear_sar_comparison_figure(
             'n_ray_width': comparison_kwargs['n_ray_width'],
             'n_ray_height': comparison_kwargs['n_ray_height'],
             'region_radius': comparison_kwargs['region_radius'],
-            'obj_raids': comparison_kwargs['obj_raids'],
-            'ground_raids': comparison_kwargs['ground_raids'],
+            'obj_raidsa': comparison_kwargs['obj_raidsa'],
+            'ground_raidsa': comparison_kwargs['ground_raidsa'],
         }
 
         spotlight = sar_render_image(

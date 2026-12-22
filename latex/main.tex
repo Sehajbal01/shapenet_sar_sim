@@ -479,7 +479,7 @@ where $E_{out}$ is the energy carried into the next path of the ray after the bo
 
 The exponent $\alpha$ in (\ref{eq:returned-energy}) sets how tightly the directional scattering $I$ is concentrated around the reflected direction $\vec{u}_r$. Figure \ref{fig:angular-response}a shows the lobe $\cos(\theta/2)^\alpha$ for several values of $\alpha$, before $m_I$ rescales it to conserve energy. At $\theta = 0$ the reflected ray points straight back at the sensor, which produces a specular glint. As $\alpha$ grows, the lobe narrows toward a mirror reflection. At $\alpha = 100$ it falls to half its peak by $\theta = 13.5^\circ$, so a surface returns directional energy only when its reflected ray points almost exactly at the sensor. As $\alpha$ shrinks, the lobe widens until it is nearly indistinguishable from diffuse scattering, and the glints are lost.
 
-We use $\alpha = 5$ for all materials (Appendix table \ref{tab:materials}). It keeps a distinct glint at $\theta = 0$ without concentrating the directional energy too narrowly. The lobe falls to half its peak at $\theta = 59^\circ$, so surfaces whose reflected rays point near the sensor, but not exactly at it, still return part of the directional energy around the glint.
+We use $\alpha = 5$ for all materials (Appendix table \ref{tab:materials}). It keeps a distinct glint at $\theta = 0$ without concentrating the directional energy too narrowly. The lobe falls to half its peak at $\theta = 59^\circ$, so surfaces whose reflected rays point near the sensor, but not exactly at it, still return part of the directional energy around the glint. Appendix \ref{app:lobe-alpha} shows SAR and side-scan sonar images as $\alpha$ varies from 1 to 100.
 
 Figure \ref{fig:angular-response}b shows the integral in (\ref{eq:big-int}), computed numerically for $\alpha = 5$, from grazing reflected rays ($e_r = 0$) to rays along the surface normal ($e_r = \pi/2$). Figure \ref{fig:angular-response}c shows the same integral against $\vec{u}_r \cdot \vec{n}$, which is easier to compute than the angle $e_r$. Against the dot product the integral is nearly linear, so a first-order polynomial is a sufficient approximation,
 \begin{equation}
@@ -1807,6 +1807,39 @@ the beam.
   \label{fig:ss-beam-width}
 \end{figure}
 
+\section{Directional Lobe Exponent}
+\label{app:lobe-alpha}
+
+Figure \ref{fig:lobe-alpha} varies the directional lobe exponent $\alpha$ of
+Section \ref{sec:lobe-width} over six logarithmically spaced values from 1 to
+100, the same $\alpha$ on every triangle of the car and the ground, with the
+other parameters at the defaults of Tables \ref{tab:params} and
+\ref{tab:sss-params}. At $\alpha = 1$ the lobe is so wide that nearly every
+surface lit by the sensor returns directional energy, and the whole car is
+bright in the side-scan sonar image, including its top, whose reflected rays
+point away from the sensor. As $\alpha$ grows, the top of the car fades first,
+then the surfaces facing the sensor, and by $\alpha = 100$ only the few facets
+whose reflected rays point almost exactly back at the sensor remain, so the car
+is reduced to a few glints. In the SAR images, the broad return from the near
+side of the car narrows in the same way to a few thin lines, and the peak
+amplitude rises by 8~dB as the directional energy concentrates into fewer
+glints. The ground scatters mostly diffusely (Table
+\ref{tab:materials}), so it barely changes. The default $\alpha = 5$ lies
+between the second and third panels, where the top of the car has faded but the
+surfaces facing the sensor still return.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figs/sar_stitched_lobe_alpha.png}\\
+  \includegraphics[width=\textwidth]{figs/side_scan_stitched_lobe_alpha.png}
+  \caption{Spotlight-mode SAR (top) and side-scan sonar (bottom) images of a car
+  as the directional lobe exponent $\alpha$ of every triangle grows from 1 to
+  100. The SAR panels are in linear amplitude and the side-scan panels in dB,
+  each relative to its own peak, printed beneath its colorbar. In the
+  side-scan panels, near range is at the bottom.}
+  \label{fig:lobe-alpha}
+\end{figure}
+
 \section{Default Parameters}
 \label{app:params}
 Tables \ref{tab:params}, \ref{tab:fls-params}, and \ref{tab:sss-params} list the
@@ -2066,6 +2099,8 @@ and \texttt{cvdomes\_dir} point to the SRN Cars dataset \cite{srn}, the ShapeNet
   \item Table \ref{tab:compute-time}: \texttt{compute\_time\_experiment.py}
   \item Figures \ref{fig:ss-az-rays} and \ref{fig:ss-beam-width}:
   \texttt{sss\_paper\_figures.py}
+  \item Figure \ref{fig:lobe-alpha}: \texttt{sar\_paper\_figures.py} (top) and
+  \texttt{sss\_paper\_figures.py} (bottom)
   \item Figures \ref{fig:fls-range-density} and \ref{fig:fls-beam-width}:
   \texttt{fls\_paper\_figures.py}
   \item Figure \ref{fig:waveform}: \texttt{waveform\_figure.py}

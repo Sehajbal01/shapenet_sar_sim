@@ -15,7 +15,7 @@ from render_images import sar_render_image
 from sidescansonar import render_side_scan_image
 from signal_simulation import load_mesh
 from signal_visualization import signal_gif
-from convert_cvdomes import MODELS_DIR, PEC_RAIDS, cvdomes_ground_raids
+from convert_cvdomes import MODELS_DIR, PEC_RAIDSA, cvdomes_ground_raidsa
 from imaging_algorithms import db_compress
 from paper_figure_layout import stitch_panels
 from utils import generate_pose_mat, plot_image, savefig
@@ -40,14 +40,14 @@ NUM_PULSES = 30
 MESH_KWARGS = dict(
     make_ground         = True,
     scale               = 0.05,
-    obj_raids           = PEC_RAIDS,   # unused, every render has a .mp
-    ground_raids        = cvdomes_ground_raids(),
+    obj_raidsa          = PEC_RAIDSA,   # unused, every render has a .mp
+    ground_raidsa       = cvdomes_ground_raidsa(),
     x_flip              = False,
     rotate_xyz          = (90.0, 0.0, 90.0),
 )
 
 # config.json's side scan baseline (pose, seafloor, display) on the same car mesh; the sibling
-# per-triangle .mp replaces obj_raids
+# per-triangle .mp replaces obj_raidsa
 SSS_KWARGS = dict(
     CONFIG['side_scan_sonar_baseline'],
     mesh_scale          = MESH_KWARGS['scale'],

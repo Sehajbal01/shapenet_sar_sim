@@ -338,8 +338,8 @@ def render_side_scan_image(
         object_rotate_xyz = (90.0, 0.0, 0.0),
 
         # material properties
-        obj_raids =    (1.0, 1.0, 100.0, 0.1, 0.9),
-        ground_raids = (1.0, 1.0,   1.0, 0.9, 0.1),
+        obj_raidsa =    (1.0, 1.0, 100.0, 0.1, 0.9, 5.0),
+        ground_raidsa = (1.0, 1.0,   1.0, 0.9, 0.1, 5.0),
     ):
     '''
     Render a side scan sonar image of one srn_cars object and save it beside the RGB view that
@@ -461,8 +461,8 @@ def render_side_scan_image(
                                                     device=device,
                                                     make_ground=make_ground,
                                                     scale=mesh_scale,
-                                                    obj_raids = obj_raids,
-                                                    ground_raids = ground_raids,
+                                                    obj_raidsa = obj_raidsa,
+                                                    ground_raidsa = ground_raidsa,
                                                     level_with_ground = level_with_ground,
                                                     x_flip = object_x_flip,
                                                     rotate_xyz = object_rotate_xyz,

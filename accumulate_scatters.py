@@ -23,9 +23,9 @@ import time
 import numpy as np
 import torch
 
+from alpha_scattering import evaluate_polynomials, face_polynomials
 from utils import (
     cartesian_to_spherical,
-    directional_scatter_polynomial_alpha5,
     dot_product,
     generate_pose_mat,
     plot_image,
@@ -193,7 +193,7 @@ def accumulate_scatters_from_rays(
     inputs:
         mesh (obj): pytorch3d mesh object of the 3d model
         face_normals (F,3): the normal vector of each face on the mesh
-        material_properties (F,5): the r,a,i,d,s of each face of the mesh
+        material_properties (F,6): the r,a,i,d,s,alpha of each face of the mesh
         ray_origins (R,3): where each ray starts
         ray_directions (R,3): unit direction each ray travels
         sensor_positions (R,3) or (3,): where each ray's return is collected. None means the
@@ -264,6 +264,8 @@ def accumulate_scatters_from_rays(
     scatter_ray_indices = torch.empty(0, dtype=torch.long, device=device)
     first_bounce        = None
 
+    face_lobe = face_polynomials(material_properties)  # (F, K+1) f_alpha,poly of each face's lobe
+
     t_bounce_totals = [0.0] * num_bounce
 
     # diagnostics for cos(theta/2): sqrt() of a negative silently yields NaN rather than
@@ -333,6 +335,7 @@ def accumulate_scatters_from_rays(
         s = material_properties[hit_indices, 4]
         i = material_properties[hit_indices, 2]
         d = material_properties[hit_indices, 3]
+        alpha = material_properties[hit_indices, 5]
         poly_input = dot_product(n, next_directions)
 
         # half-angle identity: cos(theta/2) = sqrt((1 + cos theta)/2), where theta is the
@@ -352,8 +355,8 @@ def accumulate_scatters_from_rays(
                             float(torch.nan_to_num(sqrt_arg, nan=float('inf')).min()))
         cos_theta_over_2 = torch.nan_to_num(cos_theta_over_2, nan=0.0)
         energy_b = cumulative_reflectivity * s * (
-            (i * cos_theta_over_2**5) /
-            directional_scatter_polynomial_alpha5(poly_input) +
+            (i * cos_theta_over_2**alpha) /
+            evaluate_polynomials(face_lobe[hit_indices], poly_input) +
             d / 2 / np.pi
         )  # (N,) attenuated by the reflectivity of all prior bounces
 
@@ -514,7 +517,7 @@ def accumulate_scatters(mesh, face_normals, material_properties,
     inputs:
         mesh (obj): pytorch3d mesh object of the 3d model
         face_normals (F,3): the normal vector of each face on the mesh
-        material_properties (F,5): the r,a,i,d,s of each face of the mesh
+        material_properties (F,6): the r,a,i,d,s,alpha of each face of the mesh
         trajectory (T,P,3): the locations of the sensor for each pulse for each target scene
         wavelength (float): the wavelength of the radar signal, if none, there will be no complex value in the energy
         grid_width/height (float): the size of the ray grid for the orthonormal camera
@@ -648,7 +651,7 @@ def accumulate_scatters_perspective(mesh, face_normals, material_properties,
     inputs:
         mesh (obj): pytorch3d mesh object of the 3d model
         face_normals (F,3): the normal vector of each face on the mesh
-        material_properties (F,5): the r,a,i,d,s of each face of the mesh
+        material_properties (F,6): the r,a,i,d,s,alpha of each face of the mesh
         trajectory (T,P,3): the locations of the sensor for each pulse for each target scene
         wavelength (float): the wavelength of the radar signal, if none, there will be no complex value in the energy
         fov_width_deg/fov_height_deg (float): angular extent of the ray fan, in azimuth (about
@@ -807,7 +810,7 @@ def accumulate_scatters_side_scan(mesh, face_normals, material_properties,
     inputs:
         mesh (obj): pytorch3d mesh object of the 3d model
         face_normals (F,3): the normal vector of each face on the mesh
-        material_properties (F,5): the r,a,i,d,s of each face of the mesh
+        material_properties (F,6): the r,a,i,d,s,alpha of each face of the mesh
         poses (T,P,4,4): the sensor pose for each ping for each target scene, columns
             (right, up, forward, center) in the srn_cars convention of generate_pose_mat
         wavelength (float): the wavelength of the radar signal, if none, there will be no complex value in the energy

@@ -170,9 +170,20 @@ def _sss_experiments():
         custom_title_strings=['Elevation: %.0f deg' % e for e in elevation_vals],
     )
 
+    # Directional lobe exponent sweep, as sar_paper_figures' lobe_alpha: the same alpha on every
+    # triangle of the car and the seafloor
+    alpha_vals = np.logspace(0, 2, 6).tolist()
+    lobe_alpha = dict(
+        name='lobe_alpha',
+        vary={'obj_raidsa': [(*SSS_PAPER_BASELINE['obj_raidsa'][:5], a) for a in alpha_vals],
+              'ground_raidsa': [(*SSS_PAPER_BASELINE['ground_raidsa'][:5], a) for a in alpha_vals]},
+        custom_title_strings=[r'$\alpha$: %.3g' % a for a in alpha_vals],
+    )
+
     return [
-        beam_width,
-        num_ray_width,
+        # beam_width,
+        # num_ray_width,
+        lobe_alpha,
         # wavelength,
         # lambda_2x_el_rays,
         # tvg,

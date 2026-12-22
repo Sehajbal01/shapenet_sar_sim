@@ -57,8 +57,8 @@ def load_scene(baseline, make_ground=False, device='cuda'):
     mesh_path = os.path.join(SHAPENET_CARS_DIR, baseline['obj_id'], 'models', 'model_normalized.obj')
     return _quiet(load_mesh, mesh_path, device=device,
                   make_ground=make_ground,
-                  obj_raids=baseline['obj_raids'],
-                  ground_raids=baseline['ground_raids'],
+                  obj_raidsa=baseline['obj_raidsa'],
+                  ground_raidsa=baseline['ground_raidsa'],
                   x_flip=baseline['object_x_flip'],
                   rotate_xyz=baseline['object_rotate_xyz'])
 
@@ -66,7 +66,7 @@ def load_scene(baseline, make_ground=False, device='cuda'):
 def flat_plate_scene(size, baseline, device='cuda'):
     '''A size x size plate on the xy plane (normal +z, centered at the origin) with the baseline's object materials.'''
     verts, faces = make_big_ground(size, 2, ground_level=0.0, max_triangle_len=size / 8, device=device)
-    raids = torch.tensor(baseline['obj_raids'], device=device, dtype=torch.float32).reshape(1, 5).repeat(faces.shape[0], 1)
+    raidsa = torch.tensor(baseline['obj_raidsa'], device=device, dtype=torch.float32).reshape(1, -1).repeat(faces.shape[0], 1)
 
     face_verts = verts[faces]
     edge_1 = face_verts[:, 1] - face_verts[:, 0]
@@ -76,7 +76,7 @@ def flat_plate_scene(size, baseline, device='cuda'):
     mesh = Meshes(verts=[verts], faces=[faces])
     mesh.edge_1 = edge_1
     mesh.edge_2 = edge_2
-    return mesh, face_normals, correct_material_properties(raids)
+    return mesh, face_normals, correct_material_properties(raidsa)
 
 
 def flat_plate_baseline(size, baseline):

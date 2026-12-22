@@ -1,16 +1,17 @@
 '''
-Write two .mp material files next to each CVDomes .obj, one "r a i d s" line per triangle in the
+Write two .mp material files next to each CVDomes .obj, one "r a i d s alpha" line per triangle in the
 order load_mesh reads the faces: <name>.mp with the CVDomes material of each triangle, and
 <name>_constant.mp with PEC on every triangle, for comparison.
 
 The .obj files carry Blender material names (usemtl). Each maps to a CVDomes material label
-(Dungan et al., CVDomes report, Table 3), and each label to raids:
+(Dungan et al., CVDomes report, Table 3), and each label to raidsa:
     PEC (0)                  car body and rims, all energy reflected or scattered
     glass, plastic (300/500) 6.35 mm slab, eps = 5.9 - j0.15; CVDomes drops the transmitted ray, so
                              only the band-averaged slab reflection |R|^2 ~ 0.15 comes back
     rubber (200)             absorber
 A dielectric keeps its reference split of reflection to scattering, scaled by |R|^2. The asphalt
-ground (501, eps = 5.9 - j0.1 half-space, |R|^2 ~ 0.17) is not in the .obj; see cvdomes_ground_raids.
+ground (501, eps = 5.9 - j0.1 half-space, |R|^2 ~ 0.17) is not in the .obj; see cvdomes_ground_raidsa.
+CVDomes gives no lobe widths, so every material keeps the simulator's default alpha of 5.
 '''
 import os
 import sys
@@ -25,9 +26,9 @@ ASPHALT_EPS     = 5.9 - 0.1j
 CENTER_FREQ     = 9.6e9
 BANDWIDTH       = 5.351e9
 
-# (r, a, i, d, s) of a perfect conductor, and of a perfectly reflecting rough ground
-PEC_RAIDS    = (0.8, 0.0, 0.9, 0.1, 0.2)
-GROUND_RAIDS = (0.5, 0.0, 0.8, 0.2, 0.5)
+# (r, a, i, d, s, alpha) of a perfect conductor, and of a perfectly reflecting rough ground
+PEC_RAIDSA    = (0.8, 0.0, 0.9, 0.1, 0.2, 5.0)
+GROUND_RAIDSA = (0.5, 0.0, 0.8, 0.2, 0.5, 5.0)
 
 # blender material name (lowercase) -> CVDomes material
 MTL_TO_CVDOMES = {
@@ -55,32 +56,32 @@ def half_space_reflection(eps):
     return float(np.abs((1 - n) / (1 + n))**2)
 
 
-def dielectric_raids(power_reflection, reference=PEC_RAIDS):
-    r, _, i, d, s = reference
-    return (r*power_reflection, 1 - power_reflection, i, d, s*power_reflection)
+def dielectric_raidsa(power_reflection, reference=PEC_RAIDSA):
+    r, _, i, d, s, alpha = reference
+    return (r*power_reflection, 1 - power_reflection, i, d, s*power_reflection, alpha)
 
 
-def cvdomes_ground_raids():
-    return dielectric_raids(half_space_reflection(ASPHALT_EPS), GROUND_RAIDS)
+def cvdomes_ground_raidsa():
+    return dielectric_raidsa(half_space_reflection(ASPHALT_EPS), GROUND_RAIDSA)
 
 
-def cvdomes_raids():
-    glass = dielectric_raids(slab_reflection(GLASS_EPS, GLASS_THICKNESS, CENTER_FREQ, BANDWIDTH))
+def cvdomes_raidsa():
+    glass = dielectric_raidsa(slab_reflection(GLASS_EPS, GLASS_THICKNESS, CENTER_FREQ, BANDWIDTH))
     return {
-        'pec':     PEC_RAIDS,
+        'pec':     PEC_RAIDSA,
         'glass':   glass,
         'plastic': glass,   # CVDomes gives plastic the glass properties
-        'rubber':  (0.0, 1.0, 0.9, 0.1, 0.0),
+        'rubber':  (0.0, 1.0, 0.9, 0.1, 0.0, 5.0),
     }
 
 
 def write_mp(mp_path, lines, source):
     with open(mp_path, 'w') as f:
-        f.write(f'# r a i d s per triangle, from {source} via convert_cvdomes.py\n')
+        f.write(f'# r a i d s alpha per triangle, from {source} via convert_cvdomes.py\n')
         f.write('\n'.join(lines) + '\n')
 
 
-def convert(obj_path, raids_by_material):
+def convert(obj_path, raidsa_by_material):
     '''write obj_path's .mp and _constant.mp, return the triangle count of each CVDomes material'''
     lines, counts = [], {}
     material = None
@@ -96,12 +97,12 @@ def convert(obj_path, raids_by_material):
                     raise ValueError(f'{obj_path}: face before any usemtl')
                 # pytorch3d fan-triangulates an n-gon into n-2 triangles
                 n_tri = len(line.split()) - 3
-                lines += [' '.join(f'{v:.6f}' for v in raids_by_material[material])] * n_tri
+                lines += [' '.join(f'{v:.6f}' for v in raidsa_by_material[material])] * n_tri
                 counts[material] = counts.get(material, 0) + n_tri
 
     stem, source = os.path.splitext(obj_path)[0], os.path.basename(obj_path)
     write_mp(stem + '.mp', lines, source)
-    write_mp(stem + '_constant.mp', [' '.join(f'{v:.6f}' for v in PEC_RAIDS)] * len(lines), source)
+    write_mp(stem + '_constant.mp', [' '.join(f'{v:.6f}' for v in PEC_RAIDSA)] * len(lines), source)
     print(f'{stem}.mp, _constant.mp: {len(lines)} triangles {counts}')
     return counts
 
@@ -109,12 +110,12 @@ def convert(obj_path, raids_by_material):
 def main():
     obj_paths = sys.argv[1:] or sorted(
         os.path.join(MODELS_DIR, f) for f in os.listdir(MODELS_DIR) if f.endswith('.obj'))
-    raids_by_material = cvdomes_raids()
-    for material, raids in raids_by_material.items():
-        print(f'{material:8s} r a i d s = ' + ' '.join(f'{v:.3f}' for v in raids))
-    print('ground   r a i d s = ' + ' '.join(f'{v:.3f}' for v in cvdomes_ground_raids()))
+    raidsa_by_material = cvdomes_raidsa()
+    for material, raidsa in raidsa_by_material.items():
+        print(f'{material:8s} r a i d s alpha = ' + ' '.join(f'{v:.3f}' for v in raidsa))
+    print('ground   r a i d s alpha = ' + ' '.join(f'{v:.3f}' for v in cvdomes_ground_raidsa()))
     for obj_path in obj_paths:
-        convert(obj_path, raids_by_material)
+        convert(obj_path, raidsa_by_material)
 
 
 if __name__ == '__main__':

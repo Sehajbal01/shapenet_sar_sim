@@ -1,4 +1,5 @@
-from utils import savefig, correct_material_properties, dot_product, directional_scatter_polynomial_alpha5, rotation_matrix_xyz
+from utils import savefig, correct_material_properties, dot_product, rotation_matrix_xyz
+from alpha_scattering import polynomial_coefficients, with_alpha
 import matplotlib.pyplot as plt
 import tqdm
 import os
@@ -394,10 +395,10 @@ def resample_signal(self, signal, out_samples, dim = -1):
 
 
 def load_mesh(  file_name,
-                obj_raids = (1.0, 1.0, 0.9, 0.1, 1.0),
+                obj_raidsa = (1.0, 1.0, 0.9, 0.1, 1.0, 5.0),
                 make_ground = True,
                 ground_below = True,
-                ground_raids = (0.1, 0.1, 0.1, 0.9, 1.0),  # set to None to skip ground
+                ground_raidsa = (0.1, 0.1, 0.1, 0.9, 1.0, 5.0),  # set to None to skip ground
                 ground_dim = 2,
                 level_with_ground = True,
                 x_flip = False,
@@ -411,10 +412,10 @@ def load_mesh(  file_name,
     Inputs:
         file_name: str - path to the obj file
         make_ground: bool - whether to add a ground plane
-        obj_raids: tuple - roughness, specular, ambient for the object material, unless there is a .mp file
-        material_file: str - .mp file with one "r a i d s" line per triangle; None uses file_name's sibling
-            .mp if there is one, else obj_raids
-        ground_raids: tuple - roughness, specular, ambient for the ground material, set to None to skip ground
+        obj_raidsa: tuple - r, a, i, d, s, alpha of every object triangle, unless there is a .mp file
+        material_file: str - .mp file with one "r a i d s alpha" line per triangle, or "r a i d s" for
+            alpha 5; None uses file_name's sibling .mp if there is one, else obj_raidsa
+        ground_raidsa: tuple - r, a, i, d, s, alpha of the ground, set to None to skip ground
         ground_dim: int - axis index for the vertical dimension (default 2 for z-up)
         level_with_ground: bool - if True, translate the object so its bottom sits at 0 along ground_dim before adding the ground
         x_flip: bool - if True, mirror the object along the x axis before leveling
@@ -423,7 +424,7 @@ def load_mesh(  file_name,
     Outputs:
         mesh: Meshes - the loaded mesh with face normals
         face_normals: (F, 3) - the face normals
-        raids: (F, 5) - the material properties for each face in Reflectivity, Scatter, Absorption
+        raidsa: (F, 6) - the r, a, i, d, s, alpha of each face, after correct_material_properties
     '''
     # load verts and faces
     mesh = load_objs_as_meshes([file_name], device=device)
@@ -452,15 +453,15 @@ def load_mesh(  file_name,
     # set material properties for each face, per triangle from a .mp file if there is one
     mp_path = os.path.splitext(file_name)[0] + '.mp' if material_file is None else material_file
     if material_file is not None or os.path.exists(mp_path):
-        raids = torch.tensor(np.loadtxt(mp_path, ndmin=2), device=device, dtype=torch.float32)  # (F, 5)
-        assert raids.shape == (faces.shape[0], 5), f'{mp_path}: {tuple(raids.shape)} rows, mesh has {faces.shape[0]} triangles'
+        raidsa = with_alpha(torch.tensor(np.loadtxt(mp_path, ndmin=2), device=device, dtype=torch.float32))  # (F, 6), alpha 5 for 5 columns
+        assert raidsa.shape[0] == faces.shape[0], f'{mp_path}: {raidsa.shape[0]} rows, mesh has {faces.shape[0]} triangles'
         print(f'load_mesh: per-triangle materials from {mp_path}')
     else:
-        raids = torch.tensor(obj_raids, device=device, dtype=torch.float32).reshape(1, 5).repeat(faces.shape[0], 1)  # (F, 5)
+        raidsa = with_alpha(torch.tensor(obj_raidsa, device=device, dtype=torch.float32)).reshape(1, 6).repeat(faces.shape[0], 1)  # (F, 6)
 
     # add a ground if desired to the mesh
-    if make_ground and ground_raids is None:
-        print('WARNING: load_mesh: ground_raids is None, skipping ground addition')
+    if make_ground and ground_raidsa is None:
+        print('WARNING: load_mesh: ground_raidsa is None, skipping ground addition')
         make_ground = False
     if make_ground:
         ground_size = 200
@@ -470,8 +471,8 @@ def load_mesh(  file_name,
         faces = torch.cat([faces, ground_faces + num_verts_before], dim=0)
 
         # set ground material properties
-        ground_properties = torch.tensor(ground_raids, device=device, dtype=torch.float32).reshape(1, 5).repeat(ground_faces.shape[0], 1)  # (F_g, 5)
-        raids = torch.cat([raids, ground_properties], dim=0)  # (F, 5)
+        ground_properties = with_alpha(torch.tensor(ground_raidsa, device=device, dtype=torch.float32)).reshape(1, 6).repeat(ground_faces.shape[0], 1)  # (F_g, 6)
+        raidsa = torch.cat([raidsa, ground_properties], dim=0)  # (F, 6)
 
     # calculate the normals
     face_verts = verts[faces]  # (F, 3, 3)
@@ -489,7 +490,10 @@ def load_mesh(  file_name,
     mesh.edge_2 = edge_2
 
     # ensure material properties are valid
-    raids = correct_material_properties(raids)
+    raidsa = correct_material_properties(raidsa)
+
+    # fit f_alpha,poly for any alpha alpha_polynomials.json does not have yet
+    polynomial_coefficients(raidsa[:, 5].unique().tolist())
 
     # report mesh size for debugging/profiling
     try:
@@ -498,8 +502,8 @@ def load_mesh(  file_name,
         # best-effort; don't crash callers if printing fails
         print(f"load_mesh: verts={int(verts.shape[0])} faces={int(faces.shape[0])}")
 
-    return mesh, face_normals, raids
-    #      obj   (F,3)         (F,5)
+    return mesh, face_normals, raidsa
+    #      obj   (F,3)         (F,6)
 
 
 def make_big_ground( size, ground_dim, ground_level = 0.0, max_triangle_len = 0.1, device = 'cpu' ):

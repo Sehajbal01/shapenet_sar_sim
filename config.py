@@ -6,7 +6,7 @@ Loads config.json, the one place this repo's dataset locations and paper figure 
     CONFIG             the whole file, with the three baselines under side_scan_sonar_baseline,
                        sar_baseline and forward_looking_sonar_baseline
 
-Whole-line // comments are stripped before parsing. JSON has no tuples, so every list is turned back into one on load: the baselines' raids and
+Whole-line // comments are stripped before parsing. JSON has no tuples, so every list is turned back into one on load: the baselines' raidsa and
 rotations were tuples when they lived in the figure scripts, and stay tuples for their callers.
 '''
 import json

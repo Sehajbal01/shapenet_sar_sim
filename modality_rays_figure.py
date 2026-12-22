@@ -182,7 +182,7 @@ def row_limits(pulses, trajectory, margin=0.04):
 
 def modality_rays_figure(path='figures/modality_rays.png', device='cuda' if torch.cuda.is_available() else 'cpu'):
     mesh_path = os.path.join(SHAPENET_CARS_DIR, SAR['obj_id'], 'models', 'model_normalized.obj')
-    mesh_kwargs = dict(device=device, obj_raids=SAR['obj_raids'], ground_raids=SAR['ground_raids'],
+    mesh_kwargs = dict(device=device, obj_raidsa=SAR['obj_raidsa'], ground_raidsa=SAR['ground_raidsa'],
                        x_flip=SAR['object_x_flip'], rotate_xyz=SAR['object_rotate_xyz'])
     mesh, normals, _ = load_mesh(mesh_path, make_ground=True, **mesh_kwargs)
     car_points = surface_points(load_mesh(mesh_path, make_ground=False, **mesh_kwargs)[0], CAR_POINTS)  # (N,3)

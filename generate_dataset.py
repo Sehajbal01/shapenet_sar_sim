@@ -133,14 +133,14 @@ GIF_TEXT_COLOR = (255, 140, 0)  # orange
 # sonar's car. make_ground and level_with_ground are not on this list because the SAR baseline
 # does not state them -- the SAR path leaves both at their True default, which is what both sonar
 # baselines ask for, so all three still agree
-SHARED_MESH_KEYS = ('object_x_flip', 'object_rotate_xyz', 'obj_raids', 'ground_raids')
+SHARED_MESH_KEYS = ('object_x_flip', 'object_rotate_xyz', 'obj_raidsa', 'ground_raidsa')
 
 # the ground settings only the two sonar baselines state; the one load takes the side scan's
 SONAR_GROUND_KEYS = ('make_ground', 'level_with_ground')
 
 # baseline keys forwarded to each renderer. Spelled out rather than filtered by signature so a
 # renamed baseline key raises a KeyError here instead of quietly falling back to a default.
-# obj_raids/ground_raids are inert while preloaded_mesh is set, since they only ever reach
+# obj_raidsa/ground_raidsa are inert while preloaded_mesh is set, since they only ever reach
 # load_mesh -- they are forwarded anyway so that dropping preloaded_mesh keeps the same mesh
 # rather than silently falling back to sar_render_image's own defaults, which differ from the
 # baseline's (ground d of 0.9 against the baseline's 5, which moves the image substantially)
@@ -148,7 +148,7 @@ SAR_KEYS = ('spatial_bw', 'spatial_fs', 'waveform', 'snr_db', 'wavelength', 'use
             'cbp_batch_size', 'signal_interpolation', 'trajectory_noise_var', 'num_bounce',
             'image_width', 'image_height', 'image_plane_width', 'image_plane_height',
             'grid_width', 'grid_height', 'n_ray_width', 'n_ray_height', 'region_radius',
-            'obj_raids', 'ground_raids', 'object_x_flip', 'object_rotate_xyz',
+            'obj_raidsa', 'ground_raidsa', 'object_x_flip', 'object_rotate_xyz',
             'noise_type', 'speckle_correlation_length', 'speckle_strength')
 SIDE_SCAN_KEYS = ('image_width', 'image_height', 'image_cross_range_swath', 'image_range_swath',
                   'wavelength', 'num_bounce', 'water_absorption',
@@ -406,8 +406,8 @@ def render_poses(obj_id, object_dir, mesh_path, todo, n_poses, poses, device, ve
                       device            = device,
                       make_ground       = SSS_PAPER_BASELINE['make_ground'],
                       level_with_ground = SSS_PAPER_BASELINE['level_with_ground'],
-                      obj_raids         = SAR_PAPER_BASELINE['obj_raids'],
-                      ground_raids      = SAR_PAPER_BASELINE['ground_raids'],
+                      obj_raidsa        = SAR_PAPER_BASELINE['obj_raidsa'],
+                      ground_raidsa     = SAR_PAPER_BASELINE['ground_raidsa'],
                       x_flip            = SAR_PAPER_BASELINE['object_x_flip'],
                       rotate_xyz        = SAR_PAPER_BASELINE['object_rotate_xyz'],
                       )

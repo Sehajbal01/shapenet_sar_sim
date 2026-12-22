@@ -44,8 +44,9 @@
         "level_with_ground": true,
         "object_x_flip": false,
         "object_rotate_xyz": [90.0, 0.0, 0.0],
-        "obj_raids": [1.0, 1.0, 100.0, 0.1, 0.9],
-        "ground_raids": [1.0, 1.0, 1.0, 5, 0.1]
+        // r, a, i, d, s (normalized so r + a + s = 1 and i + d = 1), then the directional lobe exponent alpha
+        "obj_raidsa": [1.0, 1.0, 100.0, 0.1, 0.9, 5.0],
+        "ground_raidsa": [1.0, 1.0, 1.0, 5, 0.1, 5.0]
     },
     "sar_baseline": {
         "obj_id": "100715345ee54d7ae38b52b4ee9d36a3",
@@ -75,8 +76,9 @@
         "n_ray_height": 208,
         // ensure region_radius >= sqrt(l**2+(l/2)**2) where l = max(image_plane_width,image_plane_height)
         "region_radius": 1.4,
-        "obj_raids": [1.0, 1.0, 100.0, 0.1, 0.9],
-        "ground_raids": [1.0, 1.0, 1.0, 5, 0.1],
+        // r, a, i, d, s (normalized so r + a + s = 1 and i + d = 1), then the directional lobe exponent alpha
+        "obj_raidsa": [1.0, 1.0, 100.0, 0.1, 0.9, 5.0],
+        "ground_raidsa": [1.0, 1.0, 1.0, 5, 0.1, 5.0],
         "imaging_algorithm": "cbp",
         "cbp_batch_size": 4096,
         "signal_interpolation": "bilinear",
@@ -133,7 +135,8 @@
         "level_with_ground": true,
         "object_x_flip": false,
         "object_rotate_xyz": [90.0, 0.0, 0.0],
-        "obj_raids": [1.0, 1.0, 100.0, 0.1, 0.9],
-        "ground_raids": [1.0, 1.0, 1.0, 5, 0.1]
+        // r, a, i, d, s (normalized so r + a + s = 1 and i + d = 1), then the directional lobe exponent alpha
+        "obj_raidsa": [1.0, 1.0, 100.0, 0.1, 0.9, 5.0],
+        "ground_raidsa": [1.0, 1.0, 1.0, 5, 0.1, 5.0]
     }
 }

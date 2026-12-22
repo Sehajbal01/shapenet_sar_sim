@@ -64,8 +64,8 @@ def sar_render_image(   file_name, num_pulses, poses, az_spread,
                         region_radius = 1.7,
 
                         # material properties
-                        obj_raids =    (1.0, 1.0, 100.0, 0.1, 0.9),
-                        ground_raids = (1.0, 1.0,   1.0, 0.9, 0.1),
+                        obj_raidsa =    (1.0, 1.0, 100.0, 0.1, 0.9, 5.0),
+                        ground_raidsa = (1.0, 1.0,   1.0, 0.9, 0.1, 5.0),
 
                         # already-built scene, for a caller rendering many poses of one object
                         preloaded_mesh = None,
@@ -81,7 +81,7 @@ def sar_render_image(   file_name, num_pulses, poses, az_spread,
             is returned instead of a single image
         preloaded_mesh (tuple): (mesh, normals, material_properties) as load_mesh returns them,
             used instead of loading file_name. A caller rendering many poses of one object loads
-            it once; mesh_scale/make_ground/object_x_flip/object_rotate_xyz/*_raids are then that
+            it once; mesh_scale/make_ground/object_x_flip/object_rotate_xyz/*_raidsa are then that
             caller's business, since the mesh is already built
         octree (Octree): a previously built octree for the mesh, built in the accumulator when
             None. Depends only on the mesh, so it is built once alongside preloaded_mesh
@@ -113,8 +113,8 @@ def sar_render_image(   file_name, num_pulses, poses, az_spread,
                                                         device=device,
                                                         make_ground=make_ground,
                                                         scale=mesh_scale,
-                                                        obj_raids = obj_raids,
-                                                        ground_raids = ground_raids,
+                                                        obj_raidsa = obj_raidsa,
+                                                        ground_raidsa = ground_raidsa,
                                                         x_flip = object_x_flip,
                                                         rotate_xyz = object_rotate_xyz,
                                                     )
@@ -342,8 +342,8 @@ def render_random_image(
         region_radius = 1.7,
 
         # material properties
-        obj_raids =    (1.0, 1.0, 100.0, 0.1, 0.9),
-        ground_raids = (1.0, 1.0,   1.0, 0.9, 0.1),
+        obj_raidsa =    (1.0, 1.0, 100.0, 0.1, 0.9, 5.0),
+        ground_raidsa = (1.0, 1.0,   1.0, 0.9, 0.1, 5.0),
 
         log_scale = False,
     ):
@@ -457,8 +457,8 @@ def render_random_image(
                             # range_far = range_far,
                             region_radius = region_radius,
 
-                            obj_raids = obj_raids,
-                            ground_raids = ground_raids,
+                            obj_raidsa = obj_raidsa,
+                            ground_raidsa = ground_raidsa,
     ) # (1,H,W)
 
     # save raw SAR amplitude so downstream stitching can use a shared color scale

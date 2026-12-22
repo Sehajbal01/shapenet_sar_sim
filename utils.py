@@ -7,6 +7,7 @@ import torch
 import numpy as np
 import imageio
 
+from alpha_scattering import with_alpha
 from pytorch3d.io import load_objs_as_meshes
 from pytorch3d.renderer import (
     look_at_view_transform,
@@ -31,22 +32,25 @@ def dot_product(a, b, dim = -1, keepdim=False):
 
 def correct_material_properties(properties):
     '''
-    make sure that the material properties are valid. Assume it is a tensor of shape (..., 5) where the 5 is
+    make sure that the material properties are valid. Assume it is a tensor of shape (..., 6) where the 6 is
     r: reflectivity,
     a: absorption,
     i: directional scattering portion,
     d: diffuse scattering portion,
-    s: overall scattering, 
+    s: overall scattering,
+    alpha: directional lobe exponent, see alpha_scattering.py
 
     r+s+a = 1
     i+d = 1
+    alpha >= 0
 
-    if these conditions are not met, we will normalize the properties to make them valid.
+    if the first two conditions are not met, we will normalize the properties to make them valid.
     Throw a warning if the properties are not valid, but still return a corrected version of the properties that is valid.
+    A negative alpha cannot be corrected and raises. (..., 5) without alpha gets the default alpha of 5.
     '''
     # get the properties
-    assert properties.shape[-1] == 5, "Properties should have shape (..., 5)"
-    r, a, i, d, s = properties[..., 0], properties[..., 1], properties[..., 2], properties[..., 3], properties[..., 4]
+    properties = with_alpha(properties)
+    r, a, i, d, s, alpha = properties[..., 0], properties[..., 1], properties[..., 2], properties[..., 3], properties[..., 4], properties[..., 5]
 
     # make sure r,s,a adds to 1
     if not torch.allclose(r + s + a, torch.ones_like(r)):
@@ -63,8 +67,11 @@ def correct_material_properties(properties):
         i = i / total
         d = d / total
 
+    if not bool((alpha >= 0).all()):
+        raise ValueError('alpha must be >= 0, got a minimum of %r' % float(alpha.min()))
+
     # stack and return
-    return torch.stack((r, a, i, d, s), dim=-1)
+    return torch.stack((r, a, i, d, s, alpha), dim=-1)
 
 
 
@@ -371,200 +378,6 @@ def generate_pose_mat(azimuth,elevation,distance,device='cpu',format='srn_cars')
         raise NotImplementedError("Unknown format for generate_pose_mat(): %s" % format)
 
 
-# paper fig:angular-response panels: same height and margins so they line up as (a) (b) (c) in one row
-PAPER_PANEL_RC = {'font.size': 8, 'axes.labelsize': 8.5, 'xtick.labelsize': 7.5, 'ytick.labelsize': 7.5}
-PAPER_PANEL_HEIGHT_IN = 2.0
-LOBE_INTEGRAL_YLABEL = '$\\oiint_H \\cos(\\theta/2)^\\alpha \\, d\\Omega$'
-
-
-def _paper_panel(width_in, left_in, right_in, bottom_in=0.4, top_in=0.08):
-    '''figure with one axes placed in inches, so panels of different width keep the same axes height'''
-    fig = plt.figure(figsize=(width_in, PAPER_PANEL_HEIGHT_IN))
-    ax = fig.add_axes([left_in / width_in, bottom_in / PAPER_PANEL_HEIGHT_IN,
-                       (width_in - left_in - right_in) / width_in,
-                       (PAPER_PANEL_HEIGHT_IN - bottom_in - top_in) / PAPER_PANEL_HEIGHT_IN])
-    return fig, ax
-
-
-def plot_angular_response(path='figures/angular_response.png', alphas=(.2, .5, 1, 2, 5, 10, 20, 50, 100), chosen_alpha=5):
-    '''
-    directional lobe cos(theta/2)^alpha vs the angle theta between the reflected ray and the line of sight (paper fig:angular-response a)
-    '''
-    from matplotlib.cm import ScalarMappable
-    from matplotlib.colors import BoundaryNorm, ListedColormap
-
-    theta_deg = np.linspace(0, 180, 1000)
-    theta = theta_deg * np.pi / 180
-    colors = list(plt.cm.Blues(np.linspace(0.35, 1.0, len(alphas))))  # light = wide lobe, dark = narrow
-    colors[list(alphas).index(chosen_alpha)] = plt.matplotlib.colors.to_rgba('tab:orange')
-
-    with plt.rc_context(PAPER_PANEL_RC):
-        fig, ax = _paper_panel(2.35, left_in=0.52, right_in=0.5)
-        for alpha, color in zip(alphas, colors):
-            chosen = alpha == chosen_alpha
-            ax.plot(theta_deg, np.cos(theta / 2) ** alpha, color=color, lw=1.8 if chosen else 1.1, zorder=3 if chosen else 2)
-        ax.set_xlabel('$\\theta$ (degrees)')
-        ax.set_ylabel('$\\cos(\\theta/2)^\\alpha$')
-        ax.set_xlim(0, 180)
-        ax.set_ylim(0, 1.02)
-        ax.set_xticks(np.arange(0, 181, 45))
-        ax.grid(alpha=0.3)
-
-        # discrete colorbar as the alpha legend, one cell per curve
-        pos = ax.get_position()
-        cax = fig.add_axes([pos.x1 + 0.06 / 2.35, pos.y0, 0.07 / 2.35, pos.height])
-        sm = ScalarMappable(norm=BoundaryNorm(np.arange(len(alphas) + 1), len(alphas)), cmap=ListedColormap(colors))
-        cb = fig.colorbar(sm, cax=cax, ticks=np.arange(len(alphas)) + 0.5)
-        cb.set_ticklabels(['%g' % a for a in alphas])
-        cb.ax.tick_params(which='both', length=0, labelsize=6.5)
-        cb.ax.minorticks_off()
-        cb.set_label('$\\alpha$', labelpad=1)
-        fig.savefig(path, dpi=300)
-    plt.close(fig)
-    print('saved %s' % path)
-
-
-def directional_lobe_integral(alpha, n_numer=1000, n_r=100):
-    '''
-    numerical hemisphere integral of cos(theta/2)^alpha d Omega (paper eq:big-int) for n_r reflected-ray elevations e_r
-    Output:
-        el_r (n_r,): e_r in radians, measured up from the surface
-        total_energy (n_r,): the integral at each e_r
-    '''
-    # integrate over many small rays in the hemisphere
-    az = np.linspace(0,2*np.pi,n_numer).reshape(-1, 1, 1) # (n_numer, 1, 1)
-    el = np.linspace(0,np.pi/2,n_numer).reshape( 1,-1, 1) # (1, n_numer, 1)
-
-    # the azimuth of the reflected ray doesn't matter, so fix it and sweep its elevation
-    az_r = 0
-    el_r = np.linspace(0,np.pi/2,n_r).reshape( 1, 1,-1) # (1, 1, n_r)
-
-    # useful intermediate function to convert azimuth and elevation to a unit vector
-    def vec(azimuth, elevation):
-        x = np.cos(elevation) * np.cos(azimuth)
-        y = np.cos(elevation) * np.sin(azimuth)
-        z = np.sin(elevation) + np.zeros_like(azimuth)  # add zeros to ensure the shape is correct for broadcasting
-        return np.stack((x, y, z), axis=-1)
-
-    # (n_r,)
-    total_energy =  np.sum(
-                        np.sum(
-                            np.sqrt((1+
-                                np.sum( vec(az,el) * vec(az_r,el_r),axis=-1) # (n_numer, n_numer, n_r)
-                            )/2)**alpha * np.cos(el)
-                            , axis= 0
-                        )
-                        ,axis=0
-                    ) * (2*np.pi/n_numer) * (np.pi/2/n_numer) # need to multiply by the width of each tiny rectangle of integration
-    return el_r[0, 0, :], total_energy
-
-
-def directional_scattering_paper_figure(alpha=5, dir='figures'):
-    '''
-    paper fig:angular-response: (a) the lobe for several alpha, (b) the lobe integral vs e_r, (c) the same vs u_r . n
-    '''
-    plot_angular_response(os.path.join(dir, 'angular_response.png'), chosen_alpha=alpha)
-    el_r, total_energy = directional_lobe_integral(alpha)
-    for name, x, xlabel, xticks in [('total_returned_energy_el', np.degrees(el_r), '$e_r$ (degrees)', np.arange(0, 91, 30)),
-                                    ('total_returned_energy_dot', np.sin(el_r), '$\\vec{u}_r \\cdot \\vec{n}$', np.arange(0, 1.01, 0.5))]:
-        with plt.rc_context(PAPER_PANEL_RC):
-            fig, ax = _paper_panel(2.0, left_in=0.55, right_in=0.15)
-            ax.plot(x, total_energy, color='tab:orange', lw=1.8)
-            ax.set_xlabel(xlabel)
-            ax.set_ylabel(LOBE_INTEGRAL_YLABEL)
-            ax.set_xlim(x[0], x[-1])
-            ax.set_xticks(xticks)
-            ax.grid(alpha=0.3)
-            path = os.path.join(dir, name + '.png')
-            fig.savefig(path, dpi=300)
-        plt.close(fig)
-        print('saved %s' % path)
-
-    # linear fit quality, quoted in the paper text
-    coeffs = np.polyfit(np.sin(el_r), total_energy, 1)
-    rel_err = np.abs(np.polyval(coeffs, np.sin(el_r)) / total_energy - 1)
-    print('alpha %g: integral %.3f..%.3f, linear fit %s, max rel err %.2f%%' % (alpha, total_energy.min(), total_energy.max(), coeffs, 100 * rel_err.max()))
-
-
-def numerically_analyze_directional_scattering(alpha=100):
-    '''
-    I want to compute how much i should multiply the returned energy ray by such that we satisfy the conservation of energy.
-    This means the diffuse and the directional scattering
-
-    We need to numerically compute the integral of returned energy over a hemisphere for different values of alpha in np.cos(theta/2)**alpha
-    the integral may changer with differnt reflected ray directions, so we need to compute it for a bunch of az_r, el_r, i combinations
-    Then we are going to find a good approximation for the multiplier using dot product and some kind of nonlinear function, like an SVM
-    '''
-
-    el_r, total_energy = directional_lobe_integral(alpha)
-    el_r = el_r.reshape(1, 1, -1) # (1, 1, n_r)
-
-    # plot the total_energy as a heat map like confusion matricies are plotted
-    plt.figure(figsize=(12,6))
-    plt.subplot(1,2,1)
-    plt.plot(el_r[0,0,:]*180/np.pi, total_energy)
-    plt.xlabel('$e_r$ (degrees)', fontsize=18)
-    plt.ylabel(LOBE_INTEGRAL_YLABEL, fontsize=18)
-    plt.title('$\\alpha$=%d'%alpha, fontsize=18)
-    plt.grid()
-    plt.subplot(1,2,2)
-    plt.plot(np.cos(np.pi/2 - el_r[0,0,:]), total_energy)
-    plt.xlabel('$\\cos(\\pi/2 - e_r) = \\vec{u}_r \\cdot \\vec{n}$', fontsize=18)
-    plt.ylabel(LOBE_INTEGRAL_YLABEL, fontsize=18)
-    plt.title('$\\alpha$=%d'%alpha, fontsize=18)
-    plt.grid()
-    savefig('figures/total_returned_energy.png')
-
-    print('total_energy: ', total_energy)
-
-    # so the azimuth of the reflected ray doesn't matter, but the elevation does, which makes sense because the scattering is symmetric around the normal direction.
-    # we can simply fit a polynomial to the relationship between the elevation of the reflected ray and the total returned energy, and use that as our multiplier for the returned energy ray.
-
-    x = np.cos(np.pi/2 - el_r[0,0,:]) # (n_r,)
-    y = total_energy # (n_r,)
-
-    for order in [1,2,3,4,5]:
-        coeffs = np.polyfit(x, y, order)
-        print('Coeffs for order %d: '%order, coeffs)
-        poly = np.poly1d(coeffs)
-        plt.plot(x, poly(x), label='order %d'%order)
-    plt.plot(x, y, label='numerical integral', color='black', linewidth=2)
-    plt.xlabel('$\\cos(\\pi/2 - e_r) = \\vec{u}_r \\cdot \\vec{n}$', fontsize=18)
-    plt.ylabel(LOBE_INTEGRAL_YLABEL, fontsize=18)
-    plt.title('$\\alpha$=%d'%alpha, fontsize=18)
-    plt.legend()
-    plt.grid()
-    savefig('figures/total_returned_energy_fit.png')
-
-    # make sure i get the equation right in pytorch
-    order = 1
-    coeffs = np.polyfit(x, y, order)
-
-    # print the function so i can copy it into my code
-    print('Directional scatter multiplier function for alpha=%d:'%alpha)
-    print('def directional_scatter_polynomial_alpha%d(cos_90_minus_elevation):'%alpha)
-    s = '    return '
-    for i in range(order):
-        s += '%.8f*cos_90_minus_elevation**%d + '%( coeffs[i], order-i )
-    s += '%.8f'%coeffs[order]
-    print(s)
-
-
-def directional_scatter_polynomial_alpha100(cos_90_minus_elevation):
-    '''
-    this is the function we will use to multiply the returned energy ray by, to ensure conservation of energy when alpha=100
-    '''
-    return  -0.27239384*cos_90_minus_elevation**4 + \
-            0.94296234*cos_90_minus_elevation**3 + \
-            -1.19504825*cos_90_minus_elevation**2 + \
-            0.65042818*cos_90_minus_elevation + \
-            0.12070119
-def directional_scatter_polynomial_alpha5(cos_90_minus_elevation):
-    return 1.46792856*cos_90_minus_elevation**1 + 1.81188202
-
-
-    
-
 def rotation_matrix_xyz(rx_deg, ry_deg, rz_deg, device='cpu'):
     '''
     Returns a 3x3 rotation matrix for extrinsic XYZ rotations (applied X first, then Y, then Z).
@@ -600,11 +413,3 @@ def rotation_matrix_xyz(rx_deg, ry_deg, rz_deg, device='cpu'):
     ])  # (3,3)
 
     return Rz @ Ry @ Rx  # (3,3)
-
-
-if __name__ == '__main__':
-    plot_angular_response()
-    numerically_analyze_directional_scattering(alpha=5)
-    directional_scattering_paper_figure(alpha=5)
-
-  

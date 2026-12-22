@@ -111,7 +111,7 @@ def load_scene(obj_id, device):
     _sync(device)
     t0 = time.perf_counter()
     scene = load_mesh(mesh_path, device=device, make_ground=True,
-                      obj_raids=SAR['obj_raids'], ground_raids=SAR['ground_raids'],
+                      obj_raidsa=SAR['obj_raidsa'], ground_raidsa=SAR['ground_raidsa'],
                       x_flip=SAR['object_x_flip'], rotate_xyz=SAR['object_rotate_xyz'])
     _sync(device)
     t_load = time.perf_counter() - t0
