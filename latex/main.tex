@@ -590,7 +590,7 @@ Figure \ref{fig:rcs}a shows (\ref{eq:rcs}) for a $1 \times 1$ flat plate at $\la
 \label{sec:modalities-overview}
 
 \textbf{Spotlight-mode SAR} casts the parallel ray grid of Figure
-\ref{fig:sig-sim} from each position of a circular or linear trajectory, aimed at the scene origin, and forms the image by convolution backprojection \cite{spotlightmodesar}. When a wavelength is given, it demodulates each pulse and integrates the complex-valued samples coherently.
+\ref{fig:sig-sim} from each position of a circular or linear trajectory, aimed at the scene origin, and forms the image by convolution backprojection \cite{spotlightmodesar}. When a wavelength is given, the returns within each pulse sum coherently. By default, the magnitudes of the pulses are then backprojected, so the pulses are integrated noncoherently. Optionally (\texttt{use\_sig\_magnitude} set to False), each pulse is demodulated and its complex-valued samples are integrated coherently across the aperture, as in the SAR images of Figure \ref{fig:materials}.
 
 \textbf{Side-scan sonar} replaces the planar wavefront with a point source. Each ping casts a fan of rays from its position on a straight track (linear trajectory), and every return is weighted by the beam pattern of the sensor on both transmit and receive (Appendix \ref{sec:forward-looking}). We attenuate the returns by absorption in the water. The beam is never steered, so the scene drifts across it as the platform passes, and the image stacks the range profiles of the pings along the track.
 
@@ -1871,11 +1871,10 @@ $R_w$                     & n\_ray\_width          & $208$ \\
 $R_h$                     & n\_ray\_height         & $208$ \\
 $W_g$                     & grid\_width            & $1.2$ \\
 $H_g$                     & grid\_height           & $1.2$ \\
-$(R,A,I,D,S)_{\text{obj}}$ & obj\_raids            & $(1.0, 1.0, 100.0, 0.1,
-0.9)$ \\
-$(R,A,I,D,S)_{\text{gnd}}$ & ground\_raids         & $(1.0, 1.0, 1.0, 5.0, 0.1)$
-\\
-$\alpha$                  & --                     & $5$ \\
+$(R,A,I,D,S,\alpha)_{\text{obj}}$ & obj\_raidsa    & $(1.0, 1.0, 100.0, 0.1,
+0.9, 5.0)$ \\
+$(R,A,I,D,S,\alpha)_{\text{gnd}}$ & ground\_raidsa & $(1.0, 1.0, 1.0, 5.0,
+0.1, 5.0)$ \\
 \multicolumn{1}{c}{--} & waveform               & gaussian \\
 \multicolumn{1}{c}{--} & num\_bounce            & $2$ \\
 \multicolumn{1}{c}{--} & image\_width           & $128$ \\
@@ -1924,11 +1923,10 @@ $B_s$                      & spatial\_bw              & $32$ \\
 $F_s$                      & spatial\_fs              & $64$ \\
 $\kappa$                   & water\_absorption        & $0$ \\
 $\eta$                     & tvg\_exponent            & $0$ \\
-$(R,A,I,D,S)_{\text{obj}}$ & obj\_raids               & $(1.0, 1.0, 100.0, 0.1,
-0.9)$ \\
-$(R,A,I,D,S)_{\text{gnd}}$ & ground\_raids            & $(1.0, 1.0, 1.0, 5.0,
-0.1)$ \\
-$\alpha$                  & --                     & $5$ \\
+$(R,A,I,D,S,\alpha)_{\text{obj}}$ & obj\_raidsa       & $(1.0, 1.0, 100.0, 0.1,
+0.9, 5.0)$ \\
+$(R,A,I,D,S,\alpha)_{\text{gnd}}$ & ground\_raidsa    & $(1.0, 1.0, 1.0, 5.0,
+0.1, 5.0)$ \\
 \multicolumn{1}{c}{--}     & waveform                 & gaussian \\
 \multicolumn{1}{c}{--}     & num\_bounce              & $2$ \\
 \multicolumn{1}{c}{--}     & use\_sig\_magnitude      & True \\
@@ -1972,11 +1970,10 @@ $B_s$                      & spatial\_bw              & $30$ \\
 $F_s$                      & spatial\_fs              & $60$ \\
 $\kappa$                   & water\_absorption        & $0$ \\
 $\eta$                     & tvg\_exponent            & $0$ \\
-$(R,A,I,D,S)_{\text{obj}}$ & obj\_raids               & $(1.0, 1.0, 100.0, 0.1,
-0.9)$ \\
-$(R,A,I,D,S)_{\text{gnd}}$ & ground\_raids            & $(1.0, 1.0, 1.0, 5.0,
-0.1)$ \\
-$\alpha$                  & --                     & $5$ \\
+$(R,A,I,D,S,\alpha)_{\text{obj}}$ & obj\_raidsa       & $(1.0, 1.0, 100.0, 0.1,
+0.9, 5.0)$ \\
+$(R,A,I,D,S,\alpha)_{\text{gnd}}$ & ground\_raidsa    & $(1.0, 1.0, 1.0, 5.0,
+0.1, 5.0)$ \\
 \multicolumn{1}{c}{--}     & waveform                 & gaussian \\
 \multicolumn{1}{c}{--}     & num\_bounce              & $2$ \\
 \multicolumn{1}{c}{--}     & use\_sig\_magnitude      & True \\
@@ -1993,15 +1990,16 @@ $\alpha$                  & --                     & $5$ \\
 
 \subsection{Material Normalization}
 \label{app:materials}
-The materials are configured as $(R,A,I,D,S)$, either once for the object and
-once for the ground
-(\texttt{obj\_raids} and \texttt{ground\_raids}) or per triangle in a
+The materials are configured as $(R,A,I,D,S,\alpha)$, either once for the object
+and once for the ground
+(\texttt{obj\_raidsa} and \texttt{ground\_raidsa}) or per triangle in a
 \texttt{.mp} file (Section
 \ref{sec:per-triangle-materials}), and the configured values need not satisfy
-$R+A+S=1$ and $I+D=1$.
+$R+A+S=1$ and $I+D=1$. If the sixth value is omitted, $\alpha$ is set to 5.
 Before ray tracing, the simulator divides $R$, $A$, and $S$ of each triangle by
 their sum, and $I$
-and $D$ by theirs, so the configured values act as relative weights. Table
+and $D$ by theirs, so these five values act as relative weights, while $\alpha$
+is used as given. Table
 \ref{tab:materials}
 gives the default materials in both forms. The car scatters about a third of the
 incident energy,
@@ -2012,11 +2010,11 @@ dim, nearly
 uniform clutter that does not mask the car.
 \begin{table}[H]
 \centering
-\caption{Default materials. The configuration values (as in \texttt{obj\_raids}
-and
-\texttt{ground\_raids}) are normalized to the values used by the simulator. The
-directional
-exponent is $\alpha = 5$ for both.}
+\caption{Default materials. The first five configuration values of
+\texttt{obj\_raidsa} and
+\texttt{ground\_raidsa} are normalized to the values used by the simulator. The
+sixth, the directional
+exponent, is $\alpha = 5$ for both.}
 \label{tab:materials}
 \begin{tabular}{lccccc}
 \toprule
@@ -2082,6 +2080,8 @@ and \texttt{cvdomes\_dir} point to the SRN Cars dataset \cite{srn}, the ShapeNet
 \begin{itemize}
   \item Figure \ref{fig:modality-comparison}: \texttt{modality\_comparison.py}
   \item Figure \ref{fig:main-fig}: \texttt{sar\_overview\_figure.py}
+  \item Figure \ref{fig:angular-response} and the $f_{5,poly}$ fit:
+  \texttt{alpha\_scattering.py}
   \item Figure \ref{fig:effective-windows}: \texttt{window\_analysis.py}
   \item Figure \ref{fig:materials}: \texttt{convert\_cvdomes.py}, then
   \texttt{render\_cvdomes.py}
@@ -2089,8 +2089,11 @@ and \texttt{cvdomes\_dir} point to the SRN Cars dataset \cite{srn}, the ShapeNet
   \texttt{sar\_validation.py}
   \item Figure \ref{fig:rcs}: \texttt{calculate\_rcs.py} (a, b) and
   \texttt{sar\_validation.py} (c)
+  \item Figure \ref{fig:modality-rays}: \texttt{modality\_rays\_figure.py}
   \item Figures \ref{fig:sphere-size} and
   \ref{fig:az-spread}--\ref{fig:trajectory-noise}:
+  \texttt{sar\_paper\_figures.py}
+  \item Figure \ref{fig:ground-res}: \texttt{convert\_cvdomes.py}, then
   \texttt{sar\_paper\_figures.py}
   \item Figures \ref{fig:fsbw} and \ref{fig:raydensity}:
   \texttt{fsbw\_and\_raydensity\_exp.py}
